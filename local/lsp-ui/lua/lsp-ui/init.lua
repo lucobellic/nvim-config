@@ -15,7 +15,7 @@ local diagnostic = require('lsp-ui.diagnostic')
 function M.setup(opts) config.setup(opts) end
 
 --- Jump to a diagnostic and show its message with the available code actions.
---- Enter the float and press the action number to apply it.
+--- Press the action number to apply it, from the code or from inside the float.
 ---@public
 ---@param opts vim.diagnostic.JumpOpts
 function M.jump_diagnostic(opts) diagnostic.jump(opts) end

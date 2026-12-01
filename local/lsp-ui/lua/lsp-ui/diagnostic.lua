@@ -68,20 +68,50 @@ local function append_actions(float_winid, float_bufnr, actions)
   vim.api.nvim_exec_autocmds('TextChanged', { buffer = float_bufnr, modeline = false })
 end
 
---- Digit keys live in the float only, so counts like `3j` in the code buffer keep working.
+--- Float shown for each code buffer, so a closing float only removes its own keys.
+---@type table<integer, integer>
+local float_by_source_buffer = {}
+
+---@param float_winid integer
+---@param source_bufnr integer
+---@param count integer
+local function unmap_source_actions(float_winid, source_bufnr, count)
+  if float_by_source_buffer[source_bufnr] ~= float_winid then
+    return
+  end
+  float_by_source_buffer[source_bufnr] = nil
+  for index = 1, count do
+    pcall(vim.keymap.del, 'n', tostring(index), { buf = source_bufnr })
+  end
+end
+
+--- Digit keys also work from the code while the float is open.
+--- They are removed once it closes, so counts like `3j` keep working after.
 ---@param float_winid integer
 ---@param float_bufnr integer
 ---@param source_winid integer
 ---@param diagnostic vim.Diagnostic
 ---@param actions LspUi.CodeAction[]
 local function map_actions(float_winid, float_bufnr, source_winid, diagnostic, actions)
+  local source_bufnr = vim.api.nvim_win_get_buf(source_winid)
+  float_by_source_buffer[source_bufnr] = float_winid
+
   vim.iter(ipairs(actions)):each(function(index, choice)
-    vim.keymap.set('n', tostring(index), function()
+    local function apply()
       vim.api.nvim_win_close(float_winid, true)
       vim.api.nvim_set_current_win(source_winid)
       code_actions.apply(diagnostic, choice)
-    end, { buf = float_bufnr, nowait = true, desc = choice.action.title })
+    end
+    local opts = { nowait = true, desc = choice.action.title }
+    vim.keymap.set('n', tostring(index), apply, vim.tbl_extend('force', opts, { buf = float_bufnr }))
+    vim.keymap.set('n', tostring(index), apply, vim.tbl_extend('force', opts, { buf = source_bufnr }))
   end)
+
+  vim.api.nvim_create_autocmd('WinClosed', {
+    pattern = tostring(float_winid),
+    once = true,
+    callback = function() unmap_source_actions(float_winid, source_bufnr, #actions) end,
+  })
 end
 
 --- Open the diagnostic float, then add the code actions once the servers answer.
