@@ -103,6 +103,11 @@ return {
       },
     },
     opts = function(_, opts)
+      local actions = require('diffview.actions')
+      local at_first_change = require('plugins.git.diffview.util').at_first_change
+      local select_next = at_first_change(actions.select_next_entry)
+      local select_prev = at_first_change(actions.select_prev_entry)
+
       ---@type DiffviewConfig.user
       local new_opts = {
         enhanced_diff_hl = true,
@@ -140,6 +145,8 @@ return {
         keymaps = {
           file_history_panel = {
             { 'n', '<leader>b', false },
+            { 'n', '<tab>', select_next, { desc = 'Open the next file at its first change' } },
+            { 'n', '<s-tab>', select_prev, { desc = 'Open the previous file at its first change' } },
             {
               'n',
               'g<C-x>',
@@ -198,6 +205,8 @@ return {
           },
           view = {
             { 'n', '<leader>b', false },
+            { 'n', '<tab>', select_next, { desc = 'Open the next file at its first change' } },
+            { 'n', '<s-tab>', select_prev, { desc = 'Open the previous file at its first change' } },
             {
               'n',
               'g<C-x>',
@@ -221,6 +230,8 @@ return {
           },
           file_panel = {
             { 'n', '<leader>b', false },
+            { 'n', '<tab>', select_next, { desc = 'Open the next file at its first change' } },
+            { 'n', '<s-tab>', select_prev, { desc = 'Open the previous file at its first change' } },
             {
               'n',
               'g<C-x>',

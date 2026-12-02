@@ -178,6 +178,25 @@ local function open_containing_merge_history(commit, toplevel)
   inspect_selected_commit(commit, toplevel)
 end
 
+--- Wrap a file switch action so the cursor always lands on the first change.
+--- Diffview puts the cursor back where it was on files already visited.
+---@param action fun()
+---@return fun()
+local function at_first_change(action)
+  return function()
+    local view = require('diffview.lib').get_current_view()
+    if view and view.emitter then
+      view.emitter:once('file_open_post', function(_, entry)
+        -- Forget the old spot so Diffview does not put the cursor back there
+        view.cursor_map[entry.path] = nil
+        require('diffview.actions').jump_to_first_change(view)
+      end)
+    end
+    action()
+  end
+end
+
+M.at_first_change = at_first_change
 M.focus_file_history_commit_on_load = focus_file_history_commit_on_load
 M.open_containing_merge_history = open_containing_merge_history
 
