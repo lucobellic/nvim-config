@@ -1,3 +1,17 @@
+--- Keep the built in ]c and [c change jumps inside diff windows.
+---@param native string
+---@param action fun()
+---@return fun()
+local function diff_aware(native, action)
+  return function()
+    if vim.wo.diff then
+      vim.cmd('normal! ' .. vim.v.count1 .. native)
+    else
+      action()
+    end
+  end
+end
+
 local keys = function(textobjects)
   local move = require('nvim-treesitter-textobjects.move')
 
@@ -16,6 +30,10 @@ local keys = function(textobjects)
       local next_start = function() move.goto_next_start(object, 'textobjects') end
       local prev_end = function() move.goto_previous_end(object, 'textobjects') end
       local next_end = function() move.goto_next_start(object, 'textobjects') end
+      if lower_key == 'c' then
+        prev_start = diff_aware('[c', prev_start)
+        next_start = diff_aware(']c', next_start)
+      end
       local repeatable_goto_start = { [','] = prev_start, [';'] = next_start }
       local repeatable_goto_end = { [','] = prev_end, [';'] = next_end }
 
