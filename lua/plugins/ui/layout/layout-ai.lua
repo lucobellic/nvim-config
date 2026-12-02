@@ -22,39 +22,6 @@ return {
         },
       },
       {
-        name = 'cursor',
-        picker = { icon = '', key = 'c' },
-        views = {
-          {
-            name = 'cursor-agent',
-            filter = ft_and('cursor-agent', not_floating),
-            open = 'CursorToggle',
-          },
-        },
-      },
-      {
-        name = 'codex',
-        picker = { icon = '', key = 'x' },
-        views = {
-          {
-            name = 'codex',
-            filter = ft_and('codex', not_floating),
-            open = 'CodexToggle',
-          },
-        },
-      },
-      {
-        name = 'claude',
-        picker = { icon = '', key = 'u' },
-        views = {
-          {
-            name = 'claude',
-            filter = ft_and('claude', not_floating),
-            open = 'ClaudeToggle',
-          },
-        },
-      },
-      {
         name = 'gemini',
         picker = { icon = '󰊭', key = 'g' },
         views = {
