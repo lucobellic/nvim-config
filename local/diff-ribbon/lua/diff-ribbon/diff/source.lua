@@ -61,7 +61,8 @@ local function neighbors(ids)
 end
 
 --- Diff windows of the current diffview-plus view when its layout is one of `layouts`, with the
---- pairs that sit side by side: one pair for two windows, two for three in a row.
+--- pairs that sit side by side: one pair for two windows, two for three in a row. Windows that
+--- show another buffer than their diff file are left out.
 ---@param layouts string[]
 ---@return DiffRibbon.View?
 function M.view(layouts)
@@ -82,6 +83,12 @@ function M.view(layouts)
         ---@diagnostic disable-next-line: missing-return-value
         return layout[symbol]
       end
+    )
+    -- A window showing another buffer than its diff file is left out, so it gets no ribbon.
+    :filter(
+      ---@param window Window
+      ---@return boolean
+      function(window) return window:is_file_open() end
     )
     :totable()
   if #windows < 2 then
