@@ -93,6 +93,8 @@ return {
   },
   {
     'nvim-treesitter/nvim-treesitter-context',
+    -- Its header floats over the text, which makes every scroll step much slower.
+    enabled = false,
     event = function() return { 'User LazyBufEnter' } end,
     keys = {
       {

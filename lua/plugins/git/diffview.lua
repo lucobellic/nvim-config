@@ -275,7 +275,7 @@ return {
     opts = {
       width = 4,
       -- Kitty cell size in pixels, used in the container where the terminal cannot report it.
-      cell_size = { width = 10, height = 22 },
+      cell_size = { width = 9, height = 20 },
     },
   },
 }

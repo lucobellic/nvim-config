@@ -15,6 +15,7 @@ return {
   'nvim-treesitter/nvim-treesitter',
   dependencies = {
     {
+      -- Do not commit this line. The private url is set only locally, and commits keep it empty.
       url = '',
       name = 'tree-sitter-rapidash',
       init = function(plugin)

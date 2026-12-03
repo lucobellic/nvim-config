@@ -255,6 +255,46 @@ end
 --- Schedule a redraw. Many events arrive together while scrolling, so they share one redraw.
 function M.refresh() timer:start(config.options.debounce, 0, vim.schedule_wrap(render)) end
 
+--- Make every connector draw a new image on the next redraw.
+local function invalidate_images()
+  vim.iter(state.connectors):each(
+    ---@param item DiffRibbon.Connector
+    function(item) item:invalidate() end
+  )
+end
+
+--- Use a new cell size after a font change, where the terminal cannot report it.
+---@param width number
+---@param height number
+function M.set_cell_size(width, height)
+  config.options.cell_size = { width = width, height = height }
+  invalidate_images()
+  M.refresh()
+end
+
+--- Handle `:DiffRibbonCellSize {width} {height}`, or show the size in use without arguments.
+---@param command vim.api.keyset.create_user_command.command_args
+local function cell_size_command(command)
+  local measured = kitty.cell_size()
+  if #command.fargs == 0 then
+    local size = measured or config.options.cell_size
+    local origin = measured and 'measured by the terminal' or 'set by hand'
+    local text = size and ('%dx%d, %s'):format(size.width, size.height, origin) or 'not set'
+    return vim.notify('Cell size: ' .. text, vim.log.levels.INFO)
+  end
+
+  local width, height = tonumber(command.fargs[1]), tonumber(command.fargs[2])
+  if not (width and height and width > 0 and height > 0) then
+    return vim.notify('Usage: :DiffRibbonCellSize {width} {height}', vim.log.levels.ERROR)
+  end
+  M.set_cell_size(width, height)
+
+  -- The size reported by the terminal always wins, so a value set by hand would have no effect.
+  if measured then
+    vim.notify('The terminal reports its own cell size, so this value is not used', vim.log.levels.WARN)
+  end
+end
+
 --- Turn the ribbons, gutter colors and filler removal off or back on.
 ---@return boolean on
 function M.toggle()
@@ -297,10 +337,7 @@ function M.setup(options)
   vim.api.nvim_create_autocmd('ColorScheme', {
     group = group,
     callback = function()
-      vim.iter(state.connectors):each(
-        ---@param item DiffRibbon.Connector
-        function(item) item:invalidate() end
-      )
+      invalidate_images()
       state.decorations_key = nil
       overlay.reset_highlights()
       M.refresh()
@@ -309,6 +346,11 @@ function M.setup(options)
 
   -- Put 'diffopt' back and clear the images before Neovim quits.
   vim.api.nvim_create_autocmd('VimLeavePre', { group = group, callback = deactivate })
+
+  vim.api.nvim_create_user_command('DiffRibbonCellSize', cell_size_command, {
+    nargs = '*',
+    desc = 'Set the pixel size of one terminal cell, or show the size in use',
+  })
 end
 
 return M
