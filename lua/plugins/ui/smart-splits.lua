@@ -30,4 +30,8 @@ return {
       'prompt',
     },
   },
+  config = function(_, opts)
+    require('smart-splits').setup(opts)
+    require('config.kitty_navigation').setup()
+  end,
 }
