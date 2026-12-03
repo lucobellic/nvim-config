@@ -92,36 +92,37 @@ local function side_bounds(start, count)
   return start, start + count
 end
 
---- A hunk is hidden only when both of its sides are out of view on the same end.
+--- A hunk is hidden only when both of its sides are out of view on the same end, by more than
+--- `margin` lines.
 ---@param left DiffRibbon.Viewport
 ---@param right DiffRibbon.Viewport
 ---@param hunk DiffRibbon.Hunk
+---@param margin integer
 ---@return boolean
-local function off_screen(left, right, hunk)
+local function off_screen(left, right, hunk, margin)
   local left_first, left_last = side_bounds(hunk.left_start, hunk.left_count)
   local right_first, right_last = side_bounds(hunk.right_start, hunk.right_count)
 
-  local above = left_last < left.top_line and right_last < right.top_line
-  local below = left_first > left.bottom_line + 1 and right_first > right.bottom_line + 1
+  local above = left_last < left.top_line - margin and right_last < right.top_line - margin
+  local below = left_first > left.bottom_line + 1 + margin and right_first > right.bottom_line + 1 + margin
   return above or below
 end
 
---- Ribbons of the visible hunks, in overlay rows.
+--- Ribbons of the hunks in view or within `margin` lines of it, with rows moved down by the
+--- offset of each side.
 ---@param hunks DiffRibbon.Hunk[]
 ---@param left DiffRibbon.Viewport
 ---@param right DiffRibbon.Viewport
----@param placement DiffRibbon.Placement
+---@param left_offset integer
+---@param right_offset integer
+---@param margin integer
 ---@return DiffRibbon.Ribbon[]
-function M.ribbons(hunks, left, right, placement)
-  -- Both windows may start on different rows, for example when only one has a winbar.
-  local left_offset = left.text_row - placement.row
-  local right_offset = right.text_row - placement.row
-
+local function shift_ribbons(hunks, left, right, left_offset, right_offset, margin)
   return vim
     .iter(hunks)
     :filter(
       ---@param hunk DiffRibbon.Hunk
-      function(hunk) return not off_screen(left, right, hunk) end
+      function(hunk) return not off_screen(left, right, hunk, margin) end
     )
     :map(
       ---@param hunk DiffRibbon.Hunk
@@ -140,6 +141,28 @@ function M.ribbons(hunks, left, right, placement)
       end
     )
     :totable()
+end
+
+--- Ribbons of the visible hunks, in overlay rows.
+---@param hunks DiffRibbon.Hunk[]
+---@param left DiffRibbon.Viewport
+---@param right DiffRibbon.Viewport
+---@param placement DiffRibbon.Placement
+---@return DiffRibbon.Ribbon[]
+function M.ribbons(hunks, left, right, placement)
+  -- Both windows may start on different rows, for example when only one has a winbar.
+  return shift_ribbons(hunks, left, right, left.text_row - placement.row, right.text_row - placement.row, 0)
+end
+
+--- Ribbons with each side in rows of its own window, counted from its first text row. Neovide
+--- places each side on its own window, so it can follow its scrolling. Hunks up to a screen
+--- outside the view are kept, so their ribbons slide out with the text instead of vanishing.
+---@param hunks DiffRibbon.Hunk[]
+---@param left DiffRibbon.Viewport
+---@param right DiffRibbon.Viewport
+---@return DiffRibbon.Ribbon[]
+function M.window_ribbons(hunks, left, right)
+  return shift_ribbons(hunks, left, right, 0, 0, math.max(left.height, right.height))
 end
 
 return M

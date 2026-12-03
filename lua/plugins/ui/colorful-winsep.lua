@@ -40,4 +40,24 @@ return {
     },
     zindex = 20,
   },
+  config = function(_, opts)
+    local winsep = require('colorful-winsep')
+    winsep.setup(opts)
+
+    -- Diff ribbons draw over the separator, so the colored border steps aside while they show.
+    -- It comes back only if it was on before, so `:Winsep disable` stays in effect.
+    local hidden_by_ribbon = false
+    vim.api.nvim_create_autocmd('User', {
+      pattern = { 'DiffRibbonEnter', 'DiffRibbonLeave' },
+      callback = function(event)
+        if event.match == 'DiffRibbonEnter' and winsep.enabled then
+          hidden_by_ribbon = true
+          winsep.disable()
+        elseif event.match == 'DiffRibbonLeave' and hidden_by_ribbon then
+          hidden_by_ribbon = false
+          winsep.enable()
+        end
+      end,
+    })
+  end,
 }

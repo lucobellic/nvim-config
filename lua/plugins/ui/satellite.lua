@@ -75,5 +75,16 @@ return {
         end
       end,
     })
+
+    -- Diff ribbons cover the last columns of the left window, where the scrollbar sits, so the
+    -- scrollbar steps aside while they show. It comes back only if the toggle above has it on.
+    vim.api.nvim_create_autocmd('User', {
+      pattern = { 'DiffRibbonEnter', 'DiffRibbonLeave' },
+      callback = function(event)
+        if satellite_enabled then
+          vim.cmd(event.match == 'DiffRibbonEnter' and 'SatelliteDisable' or 'SatelliteEnable')
+        end
+      end,
+    })
   end,
 }

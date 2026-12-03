@@ -27,8 +27,14 @@ local M = {}
 
 ---@type DiffRibbon.Config
 local defaults = {
-  -- A container does not see the Kitty variables, but it is expected to run inside Kitty on the host.
-  enabled = function() return (vim.env.KITTY_WINDOW_ID or vim.env.INSIDE_DOCKER) ~= nil and vim.env.TMUX == nil end,
+  -- Neovide draws the ribbons itself. A container does not see the Kitty variables, but it is
+  -- expected to run inside Kitty on the host.
+  enabled = function()
+    if require('diff-ribbon.ui.neovide').available() then
+      return true
+    end
+    return (vim.env.KITTY_WINDOW_ID or vim.env.INSIDE_DOCKER) ~= nil and vim.env.TMUX == nil
+  end,
   width = 5,
   -- Above scrollbars such as satellite.nvim (40), below popups and terminals (50 and up).
   zindex = 45,

@@ -5,6 +5,7 @@ local filler = require('diff-ribbon.diff.filler')
 local geometry = require('diff-ribbon.ui.geometry')
 local hunks = require('diff-ribbon.diff.hunks')
 local kitty = require('diff-ribbon.image.kitty')
+local neovide = require('diff-ribbon.ui.neovide')
 local overlay = require('diff-ribbon.ui.overlay')
 local palette = require('diff-ribbon.ui.palette')
 local source = require('diff-ribbon.diff.source')
@@ -113,8 +114,23 @@ end
 --- Remove the ribbons and gutter colors, but keep the filler lines removed.
 local function hide()
   hide_ribbons()
+  neovide.clear()
   state.decorations_key = nil
   decorations.clear()
+end
+
+--- Tell other plugins the ribbons appear or go away, so they can make room, such as a scrollbar.
+---@param pattern 'DiffRibbonEnter'|'DiffRibbonLeave'
+local function announce(pattern) vim.api.nvim_exec_autocmds('User', { pattern = pattern, modeline = false }) end
+
+--- Start drawing over the diff view.
+local function activate()
+  if state.active then
+    return
+  end
+  state.active = true
+
+  announce('DiffRibbonEnter')
 end
 
 --- Leave the diff as Neovim draws it without the plugin.
@@ -126,6 +142,7 @@ local function deactivate()
 
   hide()
   filler.restore()
+  announce('DiffRibbonLeave')
 end
 
 --- Whether the user and the terminal allow ribbons right now.
@@ -140,8 +157,8 @@ local function enabled()
     value = value()
   end
 
-  -- Ribbons need true colors and a Neovim that can send raw terminal codes.
-  return value and vim.o.termguicolors and vim.api.nvim_ui_send ~= nil
+  -- Ribbons need true colors, and Neovide or a Neovim that can send raw terminal codes.
+  return value and vim.o.termguicolors and (neovide.available() or vim.api.nvim_ui_send ~= nil)
 end
 
 --- Draw the ribbon of one pair, or remove it when it has no room on screen.
@@ -161,36 +178,78 @@ local function draw_pair(item, pair, hunk_list, colors)
   item:draw(geometry.ribbons(hunk_list, left, right, placement), placement, colors)
 end
 
---- Bring the ribbons and gutter colors in line with the current diff view.
-local function render()
-  local view = enabled() and source.view(config.options.layouts)
-  if not view then
-    return deactivate()
-  end
-  state.active = true
-  filler.remove()
-
-  local window_pairs = view.pairs
-  local hunk_lists = current_hunks(view)
-  local items = {}
-  for index, pair in ipairs(window_pairs) do
-    -- Each pair needs its connector before the image highlights below are set.
-    connector_at(index)
-    items[index] = { pair = pair, hunks = hunk_lists[index], palette = palette.resolve(pair) }
-  end
-
-  -- These read the Normal and LineNr highlights, so they run in a diff window whatever has focus.
-  vim.api.nvim_win_call(window_pairs[1].right, function()
-    overlay.set_images(all_image_ids())
-    decorate(items)
-  end)
+--- Draw every ribbon as a Kitty image in a floating window over its pair.
+---@param items DiffRibbon.Decoration[]
+local function draw_kitty(items)
+  -- These read the Normal highlight, so they run in a diff window whatever has focus.
+  vim.api.nvim_win_call(items[1].pair.right, function() overlay.set_images(all_image_ids()) end)
 
   for index, item in ipairs(items) do
     draw_pair(state.connectors[index], item.pair, item.hunks, item.palette)
   end
 
   -- A layout with fewer windows than before leaves ribbons that no longer have a pair.
-  hide_ribbons(#window_pairs + 1)
+  hide_ribbons(#items + 1)
+end
+
+--- Let Neovide draw every ribbon whose windows sit side by side.
+---@param items DiffRibbon.Decoration[]
+local function draw_neovide(items)
+  -- A Kitty UI may have shown ribbons before Neovide connected. Their placeholders mean nothing here.
+  hide_ribbons()
+
+  neovide.show(vim
+    .iter(items)
+    :map(
+      ---@param item DiffRibbon.Decoration
+      ---@return DiffRibbon.NeovidePair?
+      function(item)
+        local left, right = geometry.viewport(item.pair.left), geometry.viewport(item.pair.right)
+        if not geometry.placement(left, right, config.options.width) then
+          return nil
+        end
+
+        ---@diagnostic disable-next-line: missing-return-value
+        return {
+          pair = item.pair,
+          toplines = { left = left.top_line, right = right.top_line },
+          ribbons = geometry.window_ribbons(item.hunks, left, right),
+          palette = item.palette,
+        }
+      end
+    )
+    :totable())
+end
+
+--- Bring the ribbons and gutter colors in line with the current diff view.
+local function render()
+  local view = enabled() and source.view(config.options.layouts)
+  if not view then
+    return deactivate()
+  end
+  activate()
+  filler.remove()
+
+  local window_pairs = view.pairs
+  local hunk_lists = current_hunks(view)
+  local use_neovide = neovide.available()
+  local items = {}
+  for index, pair in ipairs(window_pairs) do
+    -- Each pair needs its connector before the image highlights are set.
+    if not use_neovide then
+      connector_at(index)
+    end
+    items[index] = { pair = pair, hunks = hunk_lists[index], palette = palette.resolve(pair) }
+  end
+
+  -- This reads the LineNr highlight, so it runs in a diff window whatever has focus.
+  vim.api.nvim_win_call(window_pairs[1].right, function() decorate(items) end)
+
+  if use_neovide then
+    draw_neovide(items)
+  else
+    draw_kitty(items)
+  end
 end
 
 --- Schedule a redraw. Many events arrive together while scrolling, so they share one redraw.
@@ -220,8 +279,10 @@ function M.setup(options)
     end,
   })
 
-  -- Other changes to the view or the text can wait for the shared redraw.
+  -- Other changes to the view or the text can wait for the shared redraw. A UI that connects
+  -- to a running Neovim, such as Neovide, gets the ribbons drawn the way it supports.
   vim.api.nvim_create_autocmd({
+    'UIEnter',
     'WinEnter',
     'WinClosed',
     'TabEnter',

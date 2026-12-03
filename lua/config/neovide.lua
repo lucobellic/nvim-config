@@ -1,4 +1,5 @@
-if vim.g.neovide then
+--- Neovide settings, keymaps and colors.
+local function setup()
   vim.opt.linespace = 2
   vim.opt.columns = 1024
 
@@ -114,4 +115,22 @@ if vim.g.neovide then
   vim.keymap.set({ 'n', 'i', 'v' }, '<C-S-s>', save, { desc = 'Save' })
   vim.keymap.set('v', '<C-S-c>', copy, { silent = true, desc = 'Copy' })
   vim.keymap.set({ 'n', 'i', 'v', 'c', 't' }, '<C-S-v>', paste, { silent = true, desc = 'Paste' })
+end
+
+if vim.g.neovide then
+  setup()
+else
+  -- Neovim started as a server, for example in a container, reads this file before Neovide
+  -- connects. Apply the settings once, when Neovide attaches.
+  vim.api.nvim_create_autocmd('UIEnter', {
+    group = vim.api.nvim_create_augroup('neovide-setup', { clear = true }),
+    callback = function()
+      if not vim.g.neovide then
+        return
+      end
+
+      setup()
+      return true
+    end,
+  })
 end
