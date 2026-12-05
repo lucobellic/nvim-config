@@ -66,6 +66,22 @@ local inline_prompt = {
 }
 
 ---@type User.Statusline.Component
+local gitlab_review = {
+  ---@param _ User.Statusline.Context
+  ---@return boolean
+  condition = function(_) return package.loaded['gitlab-review'] ~= nil end,
+  ---@param context User.Statusline.Context
+  ---@return string
+  provider = function(context)
+    local count = package.loaded['gitlab-review'].count(context.bufnr)
+    -- nf-oct-comment_discussion
+    return count and ('\u{f442} %d '):format(count) or ''
+  end,
+  hl = shared.secondary,
+  update = { { event = 'User', pattern = { 'GitlabReviewUpdated', 'LazyLoad' } } },
+}
+
+---@type User.Statusline.Component
 local search_count = {
   ---@param _ User.Statusline.Context
   ---@return boolean
@@ -100,6 +116,6 @@ local clock = {
 }
 
 ---@type User.Statusline.Component[]
-local right = { tasks, lsp_progress, inline_prompt, search_count, separator, clock }
+local right = { tasks, lsp_progress, inline_prompt, gitlab_review, search_count, separator, clock }
 
 return right
