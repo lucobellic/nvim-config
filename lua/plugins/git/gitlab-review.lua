@@ -1,14 +1,5 @@
 return {
   {
-    'folke/which-key.nvim',
-    optional = true,
-    opts = {
-      spec = {
-        { '<leader>gm', group = 'merge request' },
-      },
-    },
-  },
-  {
     'MeanderingProgrammer/render-markdown.nvim',
     optional = true,
     -- The comments panel is Markdown with its own file type.
@@ -19,18 +10,20 @@ return {
     dir = vim.fn.stdpath('config') .. '/local/gitlab-review',
     name = 'gitlab-review',
     cmd = 'GitlabReview',
+    -- Comments are read inside diffview, so their keys live with the diffview keys.
     keys = {
-      { '<leader>gml', function() require('gitlab-review').load() end, desc = 'Load merge request comments' },
-      { '<leader>gmR', function() require('gitlab-review').reload() end, desc = 'Reload merge request comments' },
-      { '<leader>gmp', function() require('gitlab-review').toggle_panel() end, desc = 'Toggle merge request comments' },
+      { '<leader>gdl', function() require('gitlab-review').load() end, desc = 'Review load comments' },
+      { '<leader>gdR', function() require('gitlab-review').reload() end, desc = 'Review reload comments' },
+      { '<leader>gdp', function() require('gitlab-review').toggle_panel() end, desc = 'Review toggle comments panel' },
+      { '<leader>gds', function() require('gitlab-review').pick() end, desc = 'Review search comments' },
       { '<leader>sgd', function() require('gitlab-review').pick() end, desc = 'Search merge request comments' },
-      { '<leader>gmr', function() require('gitlab-review').reply() end, desc = 'Reply to merge request comment' },
+      { '<leader>gdr', function() require('gitlab-review').reply() end, desc = 'Review reply to comment' },
       {
-        '<leader>gmc',
+        '<leader>gdv',
         function() require('gitlab-review').cycle_display() end,
-        desc = 'Cycle comments all opened or on hover',
+        desc = 'Review cycle comments all opened or on hover',
       },
-      { '<leader>gmh', function() require('gitlab-review').toggle_hidden() end, desc = 'Toggle hide comments' },
+      { '<leader>gdH', function() require('gitlab-review').toggle_hidden() end, desc = 'Review toggle hide comments' },
     },
     opts = {},
   },
