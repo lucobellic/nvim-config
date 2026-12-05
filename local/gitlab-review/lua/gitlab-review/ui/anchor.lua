@@ -2,6 +2,13 @@
 ---@field row integer Window row right after the line, counted from the window top
 ---@field room integer Rows left from there to the bottom of the window
 
+---@class GitlabReview.Spacer
+---@field namespace integer
+---@field buffer integer Diff buffer holding the blank rows
+---@field line integer Line the blank rows sit under, starting at 1
+---@field rows integer
+---@field mark? integer Set while the blank rows are in the diff
+
 ---Places floating windows right under a line of a diff window, over blank rows that keep code visible.
 ---@class GitlabReview.Anchor
 local M = {}
@@ -49,16 +56,64 @@ function M.below(window, buffer, line)
   return { row = row - info.winrow + 1, room = last_text_row - row }
 end
 
---- Leave `rows` blank rows under `line`, so a window placed there covers no code.
+--- Whether `line` of `buffer` scrolled above the top of `window`.
+---@public
+---@param window integer
+---@param buffer integer
+---@param line integer
+---@return boolean
+function M.is_above_view(window, buffer, line)
+  return still_shows(window, buffer, line) and line < vim.fn.getwininfo(window)[1].topline
+end
+
+--- Blank rows of `spacer` still shown at the top of `window` after its line scrolled just above the
+--- view. Neovim scrolls through blank rows like through text, so they can stay in view on their own.
+---@public
+---@param window integer
+---@param spacer GitlabReview.Spacer
+---@return integer
+function M.rows_left_at_top(window, spacer)
+  local shown_line = spacer.mark and still_shows(window, spacer.buffer, spacer.line)
+  if not (shown_line and vim.fn.getwininfo(window)[1].topline == spacer.line + 1) then
+    return 0
+  end
+  local rows_above_top = vim.api.nvim_win_call(window, vim.fn.winsaveview).topfill or 0
+  return math.min(rows_above_top, spacer.rows)
+end
+
+--- Blank rows under a line, where a floating window sits so it covers no code. Removing them while
+--- their line sits above the view would make the scroll jump, so callers only remove them when the
+--- line is visible or below the view.
 ---@public
 ---@param namespace integer
 ---@param buffer integer
 ---@param line integer
 ---@param rows integer
----@return integer mark Identifier to remove the blank rows later
-function M.add_spacer(namespace, buffer, line, rows)
-  local blank = vim.iter(vim.fn.range(rows)):map(function() return {} end):totable()
-  return vim.api.nvim_buf_set_extmark(buffer, namespace, line - 1, 0, { virt_lines = blank })
+---@return GitlabReview.Spacer
+function M.spacer(namespace, buffer, line, rows)
+  return { namespace = namespace, buffer = buffer, line = line, rows = rows }
+end
+
+--- Add the blank rows of `spacer`, unless they are already in the diff.
+---@public
+---@param spacer GitlabReview.Spacer
+function M.reserve(spacer)
+  if spacer.mark or not vim.api.nvim_buf_is_valid(spacer.buffer) then
+    return
+  end
+  local blank = vim.iter(vim.fn.range(spacer.rows)):map(function() return {} end):totable()
+  spacer.mark =
+    vim.api.nvim_buf_set_extmark(spacer.buffer, spacer.namespace, spacer.line - 1, 0, { virt_lines = blank })
+end
+
+--- Remove the blank rows of `spacer` from the diff.
+---@public
+---@param spacer GitlabReview.Spacer
+function M.release(spacer)
+  if spacer.mark and vim.api.nvim_buf_is_valid(spacer.buffer) then
+    vim.api.nvim_buf_del_extmark(spacer.buffer, spacer.namespace, spacer.mark)
+  end
+  spacer.mark = nil
 end
 
 return M

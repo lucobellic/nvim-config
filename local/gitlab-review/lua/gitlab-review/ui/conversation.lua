@@ -13,7 +13,7 @@ local notify = require('gitlab-review.notify')
 ---@field window integer Diff window the conversation sits in
 ---@field buffer integer Diff buffer
 ---@field line integer Commented line, starting at 1
----@field spacer integer Blank rows under the line, where the conversation sits
+---@field spacer GitlabReview.Spacer Blank rows under the line, present only while the conversation shows
 ---@field thread GitlabReview.ConversationPart Read only thread
 ---@field reply GitlabReview.ConversationPart Editable reply
 ---@field on_close fun()
@@ -64,9 +64,7 @@ function M.close()
   local focused = vim.api.nvim_get_current_win()
   local was_inside = focused == current.thread.float or focused == current.reply.float
   close_floats({ current.thread.float, current.reply.float })
-  if vim.api.nvim_buf_is_valid(current.buffer) then
-    vim.api.nvim_buf_del_extmark(current.buffer, spacer_namespace, current.spacer)
-  end
+  anchor.release(current.spacer)
   if was_inside and vim.api.nvim_win_is_valid(current.window) then
     vim.cmd.stopinsert()
     vim.api.nvim_set_current_win(current.window)
@@ -166,8 +164,14 @@ function M.reposition()
   if not (spot and spot.room >= total_rows(state.thread.height)) then
     place_part(state.thread, state.window, nil)
     place_part(state.reply, state.window, nil)
+    -- A hidden conversation leaves no empty gap in the diff. Rows above the view stay, because
+    -- removing them there would make the scroll jump.
+    if not anchor.is_above_view(state.window, state.buffer, state.line) then
+      anchor.release(state.spacer)
+    end
     return
   end
+  anchor.reserve(state.spacer)
   place_part(state.thread, state.window, spot.row)
   place_part(state.reply, state.window, spot.row + state.thread.height + floating.border_rows)
 end
@@ -274,7 +278,7 @@ function M.open(target, line, discussion, send_reply, on_close)
     window = target.window,
     buffer = target.buffer,
     line = line,
-    spacer = anchor.add_spacer(spacer_namespace, target.buffer, line, total_rows(thread.height)),
+    spacer = anchor.spacer(spacer_namespace, target.buffer, line, total_rows(thread.height)),
     thread = thread,
     reply = reply,
     on_close = on_close,
