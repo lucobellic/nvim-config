@@ -24,6 +24,7 @@ return {
         desc = 'Review cycle comments all opened or on hover',
       },
       { '<leader>gdH', function() require('gitlab-review').toggle_hidden() end, desc = 'Review toggle hide comments' },
+      { '<leader>gdm', function() require('gitlab-review').toggle_viewed() end, desc = 'Review toggle file viewed' },
     },
     opts = {},
   },
