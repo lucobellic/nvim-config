@@ -55,6 +55,38 @@ vim.api.nvim_create_user_command('TransparencyToggle', toggle_transparency, {})
 
 vim.api.nvim_set_hl(0, 'DapStoppedLine', { default = true, link = 'Visual' })
 
+-- Neovim draws the 'showbreak' marker without the diff background, which leaves a hole in colored lines.
+-- Diff windows indent wrapped rows instead, because the indent keeps the diff background.
+local function update_diff_wrap_marker()
+  if vim.wo.diff then
+    vim.opt_local.showbreak = 'NONE'
+    vim.opt_local.breakindentopt = 'shift:2'
+  else
+    vim.cmd('set showbreak<')
+    vim.cmd('setlocal breakindentopt<')
+  end
+end
+
+local function update_diff_windows()
+  vim
+    .iter(vim.api.nvim_list_wins())
+    :filter(function(win) return vim.wo[win].diff end)
+    :each(function(win) vim.api.nvim_win_call(win, update_diff_wrap_marker) end)
+end
+
+vim.api.nvim_create_autocmd({ 'OptionSet' }, {
+  pattern = { 'diff' },
+  callback = update_diff_wrap_marker,
+  desc = 'Indent wrapped rows instead of drawing the wrap marker in diff windows',
+})
+
+-- Neovim skips OptionSet during startup, so windows opened with `nvim -d` need a check once startup ends
+if vim.v.vim_did_enter == 1 then
+  update_diff_windows()
+else
+  vim.api.nvim_create_autocmd({ 'VimEnter' }, { once = true, callback = update_diff_windows })
+end
+
 -- Always focus on buffer after tab change
 vim.api.nvim_create_autocmd({ 'TabEnter' }, {
   pattern = { '*' },
