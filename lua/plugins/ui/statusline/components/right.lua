@@ -75,7 +75,7 @@ local gitlab_review = {
   provider = function(context)
     local count = package.loaded['gitlab-review'].count(context.bufnr)
     -- nf-oct-comment_discussion
-    return count and ('\u{f442} %d '):format(count) or ''
+    return count and (' \u{f442} %d'):format(count) or ''
   end,
   hl = shared.secondary,
   update = { { event = 'User', pattern = { 'GitlabReviewUpdated', 'LazyLoad' } } },
