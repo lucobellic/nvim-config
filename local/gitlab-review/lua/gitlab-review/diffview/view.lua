@@ -29,6 +29,14 @@ function M.root()
   return view and view.adapter and view.adapter.ctx.toplevel
 end
 
+--- Path of the file shown in the current diffview, from the repository root, or nil outside a diffview.
+---@public
+---@return string?
+function M.current_path()
+  local view = current_view()
+  return view and view.cur_entry and view.cur_entry.path
+end
+
 ---@param view table
 ---@param path string
 ---@return boolean

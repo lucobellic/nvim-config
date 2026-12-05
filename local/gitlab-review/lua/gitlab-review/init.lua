@@ -10,6 +10,7 @@ local reply = require('gitlab-review.reply')
 local review = require('gitlab-review.review')
 local state = require('gitlab-review.state')
 local view = require('gitlab-review.diffview.view')
+local viewed = require('gitlab-review.diffview.viewed')
 
 ---@class GitlabReview
 local M = {}
@@ -89,6 +90,10 @@ function M.toggle_hidden()
   notify.info(hidden and 'Comments hidden' or 'Comments shown')
 end
 
+--- Mark the file shown in the diff as viewed, or back as not viewed.
+---@public
+function M.toggle_viewed() viewed.toggle() end
+
 ---@type table<string, fun()>
 local subcommands = {
   load = M.load,
@@ -99,6 +104,7 @@ local subcommands = {
   pick = M.pick,
   display = M.cycle_display,
   hide = M.toggle_hidden,
+  viewed = M.toggle_viewed,
 }
 
 --- Whether one of the windows is a normal window. Comment windows resize themselves, so their own
@@ -161,7 +167,7 @@ local function create_command()
   vim.api.nvim_create_user_command('GitlabReview', function(command)
     local action = subcommands[command.args]
     if not action then
-      return notify.error('Usage: :GitlabReview load|reload|panel|pick|reply|focus|display|hide')
+      return notify.error('Usage: :GitlabReview load|reload|panel|pick|reply|focus|display|hide|viewed')
     end
     action()
   end, {
