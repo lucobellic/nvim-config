@@ -7,13 +7,14 @@ local hover = require('gitlab-review.ui.hover')
 
 ---@class GitlabReview.DisplayState
 ---@field mode GitlabReview.DisplayMode
----@field hidden boolean Turned on by the user to keep only the hints in the gutter
+---@field hidden boolean Keeps only the hints in the gutter until the user shows the comment windows
 
 ---@class GitlabReview.Display
 local M = {}
 
 ---@type GitlabReview.DisplayState
-local state = { mode = 'all', hidden = false }
+-- Comment windows start hidden, so the diff stays clean until the user asks for them.
+local state = { mode = 'all', hidden = true }
 
 ---@return boolean
 local function showing_all() return not state.hidden and state.mode == 'all' end
