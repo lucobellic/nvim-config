@@ -22,13 +22,22 @@ local handlers = {
   require('plugins.ui.incline.snacks-terminal'),
 }
 
+--- Diagnostics of the buffer, without merge request comments: those have their own review count.
+local function get_diagnostics(props, severity)
+  local review_namespace = vim.api.nvim_get_namespaces()['gitlab-review']
+  return vim
+    .iter(vim.diagnostic.get(props.buf, { severity = vim.diagnostic.severity[severity] }))
+    :filter(function(diagnostic) return diagnostic.namespace ~= review_namespace end)
+    :totable()
+end
+
 local function get_diagnostic_label(props)
   local label = {}
   local severities = { 'ERROR', 'WARN', 'HINT', 'INFO' }
 
   for _, severity in ipairs(severities) do
     local icon = icons[severity]
-    local n = #vim.diagnostic.get(props.buf, { severity = vim.diagnostic.severity[severity] })
+    local n = #get_diagnostics(props, severity)
     if n > 0 then
       table.insert(label, { icon .. n .. ' ', group = props.focused and 'DiagnosticSign' .. severity or unfocused })
     end
@@ -72,16 +81,15 @@ local function get_search_count(props)
   return { { search_text, group = props.focused and 'Identifier' or unfocused } }
 end
 
+--- Number of merge request comments in the buffer, once they are loaded in diffview.
 local function get_review_status(props)
-  local ok, gitanuki = pcall(require, 'gitanuki')
-  if ok then
-    local viewed = gitanuki.review.is_viewed(props.buf)
-    if viewed then
-      return { { viewed and ' ' or ' ', group = viewed and 'GitSignsAdd' or 'GitSignsDelete' } }
-    end
+  local review = package.loaded['gitlab-review']
+  local count = review and review.count(props.buf)
+  if not count or count == 0 then
+    return {}
   end
-
-  return {}
+  -- nf-oct-comment_discussion, the same icon as the comments in the gutter
+  return { { '\u{f442} ' .. count .. ' ', group = props.focused and 'DiagnosticSignHint' or unfocused } }
 end
 
 return {
@@ -147,7 +155,7 @@ return {
       local color = props.focused and focused or unfocused
       local icon = props.focused and { filetype_icon, guifg = filetype_color } or { filetype_icon, group = unfocused }
 
-      local has_info = #diagnostics > 0 or #diffs > 0 or #search_count > 0
+      local has_info = #diagnostics > 0 or #diffs > 0 or #search_count > 0 or #review_status > 0
       local separator = (#diagnostics > 0 and (#diffs > 0 or #search_count > 0))
           and { separator_char .. ' ', group = color }
         or ''
