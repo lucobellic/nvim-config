@@ -15,14 +15,28 @@
 ---@field resolved boolean
 ---@field position? GitlabReview.Position Set when the thread sits on a line of a file
 
+---@class GitlabReview.Discussions
 local M = {}
 
---- Keep what the plugin shows from one GitLab thread. GitLab adds its own notes, such as
---- "added 2 commits", so a thread made only of those is left out.
+--- GitLab adds its own notes to threads, such as "added 2 commits".
+---@param note table
+---@return boolean
+local function written_by_someone(note) return not note.system end
+
+---@param note table
+---@return GitlabReview.Note
+local function to_note(note)
+  return {
+    author = note.author and note.author.name or '?',
+    body = (note.body or ''):gsub('\r', ''),
+  }
+end
+
+--- Keep what the plugin shows from one GitLab thread. A thread made only of GitLab notes is left out.
 ---@param raw table
 ---@return GitlabReview.Discussion?
 local function from_raw(raw)
-  local notes = vim.iter(raw.notes or {}):filter(function(note) return not note.system end):totable()
+  local notes = vim.iter(raw.notes or {}):filter(written_by_someone):totable()
   local first = notes[1]
   if not first then
     return nil
@@ -30,15 +44,7 @@ local function from_raw(raw)
 
   return {
     id = raw.id,
-    notes = vim.tbl_map(
-      function(note)
-        return {
-          author = note.author and note.author.name or '?',
-          body = (note.body or ''):gsub('\r', ''),
-        }
-      end,
-      notes
-    ),
+    notes = vim.iter(notes):map(to_note):totable(),
     resolvable = first.resolvable == true,
     resolved = first.resolved == true,
     position = first.type == 'DiffNote' and first.position or nil,
@@ -46,18 +52,9 @@ local function from_raw(raw)
 end
 
 --- Turn the GitLab answer into the threads the plugin shows.
+---@public
 ---@param raw table[]
 ---@return GitlabReview.Discussion[]
 function M.parse(raw) return vim.iter(raw):map(from_raw):totable() end
-
---- Where a thread sits, for example `src/main.cpp:42`.
----@param position GitlabReview.Position
----@return string
-function M.location(position)
-  if position.new_line then
-    return ('%s:%d'):format(position.new_path, position.new_line)
-  end
-  return ('%s:%d (removed line)'):format(position.old_path, position.old_line or 0)
-end
 
 return M

@@ -1,203 +1,167 @@
-local diffview = require('gitlab-review.diffview')
-local discussions_util = require('gitlab-review.discussions')
-local editor = require('gitlab-review.editor')
-local glab = require('gitlab-review.glab')
-local inline = require('gitlab-review.inline')
-local panel = require('gitlab-review.panel')
-
----@class GitlabReview.State
----@field root string Repository the comments belong to
----@field merge_request GitlabReview.MergeRequest
----@field discussions GitlabReview.Discussion[]
+local conversation = require('gitlab-review.ui.conversation')
+local display = require('gitlab-review.ui.display')
+local highlights = require('gitlab-review.ui.highlights')
+local hints = require('gitlab-review.ui.hints')
+local jump = require('gitlab-review.diffview.jump')
+local notify = require('gitlab-review.notify')
+local panel = require('gitlab-review.ui.panel')
+local picker = require('gitlab-review.ui.picker')
+local reply = require('gitlab-review.reply')
+local review = require('gitlab-review.review')
+local state = require('gitlab-review.state')
+local view = require('gitlab-review.diffview.view')
 
 ---@class GitlabReview
 local M = {}
 
----@type GitlabReview.State?
-local state = nil
-
-local highlights = {
-  GitlabReviewAuthor = 'Title',
-  GitlabReviewBorder = 'DiagnosticInfo',
-  GitlabReviewLocation = 'Directory',
-  GitlabReviewOpen = 'DiagnosticWarn',
-  GitlabReviewResolved = 'DiagnosticOk',
-  GitlabReviewText = 'Comment',
-  GitlabReviewTitle = 'Title',
-}
-
----@param message string
----@param level? integer
-local function notify(message, level) vim.notify(message, level or vim.log.levels.INFO, { title = 'GitLab review' }) end
-
-local function set_highlights()
-  for group, link in pairs(highlights) do
-    vim.api.nvim_set_hl(0, group, { link = link, default = true })
-  end
-end
-
---- Tell other parts of the editor, such as the statusline, that the drawn comments changed.
-local function announce() vim.api.nvim_exec_autocmds('User', { pattern = 'GitlabReviewUpdated', modeline = false }) end
-
-local function clear()
-  inline.clear()
-  announce()
-end
-
---- Draw the comments in the current diffview, when they belong to its repository.
-local function render()
-  if not state or diffview.root() ~= state.root then
-    return clear()
-  end
-  inline.render(diffview.windows(), state.discussions)
-  announce()
-end
-
---- The branch checked out in the repository, or nil when no branch is checked out.
----@param root string
----@return string?
-local function current_branch(root)
-  local result = vim.system({ 'git', 'branch', '--show-current' }, { cwd = root, text = true }):wait()
-  local branch = vim.trim(result.stdout or '')
-  return branch ~= '' and branch or nil
-end
-
---- Fetch the threads of the merge request, then draw them in the diff and the panel.
----@param root string
----@param merge_request GitlabReview.MergeRequest
----@param on_done fun()
-local function fetch(root, merge_request, on_done)
-  glab.discussions(root, merge_request.iid, function(raw, error)
-    if error or not raw then
-      return notify('Could not load the comments: ' .. (error or 'no answer'), vim.log.levels.ERROR)
-    end
-    state = { root = root, merge_request = merge_request, discussions = discussions_util.parse(raw) }
-    render()
-    panel.update(state.merge_request, state.discussions)
-    on_done()
-  end)
-end
-
 --- Load the comments of the merge request for the branch checked out in the current diffview.
-function M.load()
-  local root = diffview.root()
-  if not root then
-    return notify('Open a diffview first', vim.log.levels.WARN)
-  end
-  if vim.fn.executable('glab') == 0 then
-    return notify('glab is not installed', vim.log.levels.ERROR)
-  end
-  local branch = current_branch(root)
-  if not branch then
-    return notify('No branch is checked out', vim.log.levels.WARN)
-  end
-
-  notify('Looking for the merge request of ' .. branch)
-  glab.find_merge_request(root, branch, function(merge_request, error)
-    if not merge_request then
-      return notify(error or 'No merge request found', vim.log.levels.WARN)
-    end
-    fetch(
-      root,
-      merge_request,
-      function() notify(('Loaded %d threads from !%d'):format(#state.discussions, merge_request.iid)) end
-    )
-  end)
-end
+---@public
+function M.load() review.load() end
 
 --- Fetch the threads of the loaded merge request again.
-function M.reload()
-  if not state then
-    return M.load()
-  end
-  fetch(state.root, state.merge_request, function() notify('Comments reloaded') end)
-end
+---@public
+function M.reload() review.reload() end
 
 --- Open or close the panel listing every thread, including those not tied to a file line.
+---@public
 function M.toggle_panel()
-  if not state then
-    return notify('Load the comments first', vim.log.levels.WARN)
+  local current = state.current
+  if not current then
+    return notify.warn('Load the comments first')
   end
-  panel.toggle(state.merge_request, state.discussions)
+  panel.toggle(current.merge_request, current.discussions)
 end
 
---- Use the only thread under the cursor, or let the user pick one when several share the line.
----@param candidates GitlabReview.Discussion[]
----@param on_pick fun(discussion?: GitlabReview.Discussion)
-local function pick(candidates, on_pick)
-  if #candidates <= 1 then
-    return on_pick(candidates[1])
+--- Show the line of the panel thread under the cursor in the diffview.
+--- A comment on a removed line opens on the old side, every other one on the new side.
+---@public
+function M.jump()
+  local discussion = panel.is_current() and panel.under_cursor()[1]
+  if not (discussion and discussion.position) then
+    return notify.warn('No comment on a file line under the cursor')
   end
-  vim.ui.select(candidates, {
-    prompt = 'Reply to',
-    ---@param discussion GitlabReview.Discussion
-    format_item = function(discussion)
-      local first = discussion.notes[1]
-      return first.author .. ': ' .. vim.split(first.body, '\n')[1]
-    end,
-  }, on_pick)
+  jump.to(discussion)
 end
 
 --- Write a reply to the thread under the cursor, in the diff or in the panel.
-function M.reply()
-  local current = state
+---@public
+function M.reply() reply.start() end
+
+--- Open the thread of the cursor line under that line, with the cursor in its reply section.
+---@public
+function M.focus() reply.focus() end
+
+--- List every thread in a picker. Choosing one shows its line in the diff, or its place in the
+--- panel for a thread on the whole merge request.
+---@public
+function M.pick()
+  local current = state.current
   if not current then
-    return notify('Load the comments first', vim.log.levels.WARN)
+    return notify.warn('Load the comments first')
   end
-
-  local candidates = panel.is_current() and panel.under_cursor() or inline.under_cursor()
-  pick(candidates, function(discussion)
-    if not discussion then
-      return notify('No comment under the cursor', vim.log.levels.WARN)
+  picker.open(current, function(discussion)
+    if discussion.position then
+      jump.to(discussion)
+    else
+      panel.reveal(current.merge_request, current.discussions, discussion)
     end
-
-    editor.open('Reply to ' .. discussion.notes[1].author, function(body, close)
-      glab.reply(current.root, current.merge_request.iid, discussion.id, body, function(_, error)
-        if error then
-          return notify('Could not send the reply: ' .. error, vim.log.levels.ERROR)
-        end
-        close()
-        M.reload()
-      end)
-    end)
   end)
 end
 
 --- Number of comment threads shown in `buffer`, or nil when the comments are not loaded in it.
+---@public
 ---@param buffer integer
 ---@return integer?
-function M.count(buffer) return inline.count(buffer) end
+function M.count(buffer) return hints.count(buffer) end
 
+-- Names shown when the display changes.
+---@type table<GitlabReview.DisplayMode, string>
+local mode_names = { all = 'all opened', hover = 'on hover' }
+
+--- Switch between every comment opened in the diff and only the one under the cursor.
+---@public
+function M.cycle_display() notify.info('Comments ' .. mode_names[display.cycle(view.windows())]) end
+
+--- Hide the comment windows in the diff, or show them again. The hints in the gutter stay.
+---@public
+function M.toggle_hidden()
+  local hidden = display.toggle_hidden(view.windows())
+  notify.info(hidden and 'Comments hidden' or 'Comments shown')
+end
+
+---@type table<string, fun()>
 local subcommands = {
   load = M.load,
   reload = M.reload,
   panel = M.toggle_panel,
   reply = M.reply,
+  focus = M.focus,
+  pick = M.pick,
+  display = M.cycle_display,
+  hide = M.toggle_hidden,
 }
 
-function M.setup()
-  set_highlights()
-  local group = vim.api.nvim_create_augroup('gitlab-review', { clear = true })
+--- Whether one of the windows is a normal window. Comment windows resize themselves, so their own
+--- changes must not trigger another redraw.
+---@param windows integer[]
+---@return boolean
+local function has_normal_window(windows)
+  return vim.iter(windows):any(
+    function(window) return vim.api.nvim_win_is_valid(window) and vim.api.nvim_win_get_config(window).relative == '' end
+  )
+end
 
-  vim.api.nvim_create_autocmd('ColorScheme', { group = group, callback = set_highlights })
+--- Windows that scrolled. Neovim names them as the keys of the event, next to an `all` summary
+--- that is left out because it is not a number.
+---@return integer[]
+local function scrolled_windows()
+  return vim.iter(vim.tbl_keys(vim.v.event)):map(function(key) return tonumber(key) end):totable()
+end
+
+---@param group integer Group cleared on every setup, so the events never run twice
+local function create_autocmds(group)
+  vim.api.nvim_create_autocmd('ColorScheme', { group = group, callback = highlights.apply })
 
   -- Draw again when diffview shows another file or another layout, or when its tab comes back.
   vim.api.nvim_create_autocmd('User', {
     group = group,
     pattern = { 'DiffviewDiffBufWinEnter', 'DiffviewViewEnter', 'DiffviewViewPostLayout' },
-    callback = render,
+    callback = review.render,
   })
   -- The new side is often the real file, so the comments must not stay once diffview is gone.
   vim.api.nvim_create_autocmd('User', {
     group = group,
     pattern = { 'DiffviewViewLeave', 'DiffviewViewClosed' },
-    callback = clear,
+    callback = review.clear,
   })
+  -- On hover, the comment window follows the cursor.
+  vim.api.nvim_create_autocmd('CursorMoved', { group = group, callback = display.update })
+  -- Opened comments move with their lines when the diff scrolls.
+  vim.api.nvim_create_autocmd('WinScrolled', {
+    group = group,
+    callback = function()
+      if has_normal_window(scrolled_windows()) then
+        display.reposition()
+        conversation.reposition()
+      end
+    end,
+  })
+  -- A new window width changes how the comments wrap, so they are built again.
+  vim.api.nvim_create_autocmd('WinResized', {
+    group = group,
+    callback = function()
+      if has_normal_window(vim.v.event.windows or {}) then
+        review.render()
+      end
+    end,
+  })
+end
 
+local function create_command()
   vim.api.nvim_create_user_command('GitlabReview', function(command)
     local action = subcommands[command.args]
     if not action then
-      return notify('Usage: :GitlabReview load|reload|panel|reply', vim.log.levels.ERROR)
+      return notify.error('Usage: :GitlabReview load|reload|panel|pick|reply|focus|display|hide')
     end
     action()
   end, {
@@ -205,6 +169,14 @@ function M.setup()
     complete = function() return vim.tbl_keys(subcommands) end,
     desc = 'Show and answer GitLab merge request comments in diffview',
   })
+end
+
+--- Create the command, the colors and the events that keep the comments in step with diffview.
+---@public
+function M.setup()
+  highlights.apply()
+  create_autocmds(vim.api.nvim_create_augroup('gitlab-review', { clear = true }))
+  create_command()
 end
 
 return M
