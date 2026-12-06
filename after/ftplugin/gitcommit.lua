@@ -1,2 +1,2 @@
-vim.o.number = false
-vim.o.relativenumber = false
+vim.wo.number = false
+vim.wo.relativenumber = false

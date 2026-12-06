@@ -1,5 +1,43 @@
 local number = false
 local relative_number = false
+local last_buffer_at_toggle = 0
+
+--- Normal windows only, so popups such as pickers and notifications stay clean.
+---@param window integer
+---@return boolean
+local function is_editor_window(window)
+  local buffer = vim.api.nvim_win_get_buf(window)
+  return vim.api.nvim_win_get_config(window).relative == '' and vim.bo[buffer].buftype == ''
+end
+
+---@param window integer
+local function set_window_line_numbers(window)
+  vim.wo[window].number = number
+  vim.wo[window].relativenumber = number and relative_number
+end
+
+--- A hidden buffer brings back its old line number setting when shown again.
+--- Buffers opened after the toggle are left alone, so file type settings such as gitcommit still apply.
+local function follow_toggle_on_buffer_show()
+  vim.api.nvim_create_autocmd('BufWinEnter', {
+    group = vim.api.nvim_create_augroup('toggle_line_numbers', { clear = true }),
+    callback = function(event)
+      local window = vim.api.nvim_get_current_win()
+      if event.buf <= last_buffer_at_toggle and is_editor_window(window) then
+        set_window_line_numbers(window)
+      end
+    end,
+  })
+end
+
+--- Show the line numbers in every open window, in hidden buffers, and in the windows opened later.
+local function apply_line_numbers()
+  vim.go.number = number
+  vim.go.relativenumber = number and relative_number
+  last_buffer_at_toggle = math.max(unpack(vim.api.nvim_list_bufs()))
+  vim.iter(vim.api.nvim_list_wins()):filter(is_editor_window):each(set_window_line_numbers)
+  follow_toggle_on_buffer_show()
+end
 
 return {
   'folke/which-key.nvim',
@@ -8,8 +46,7 @@ return {
       '<leader>ul',
       function()
         number = not number
-        vim.opt.number = number
-        vim.opt.relativenumber = number and relative_number
+        apply_line_numbers()
       end,
       desc = 'Toggle Line Number',
     },
@@ -17,9 +54,7 @@ return {
       '<leader>uL',
       function()
         relative_number = not relative_number
-        if number then
-          vim.opt.relativenumber = relative_number
-        end
+        apply_line_numbers()
       end,
       desc = 'Toggle Relative Line Number',
     },
