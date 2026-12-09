@@ -4,6 +4,8 @@ local M = {}
 ---@class Util.Worktree.Item: snacks.picker.Item
 ---@field path string
 ---@field branch string
+---@field last_used? integer
+---@field git_order? integer
 
 ---Parse one block of `git worktree list --porcelain`
 ---@param block string
@@ -26,6 +28,32 @@ local function list_worktrees()
     return {}
   end
   return vim.iter(vim.split(result.stdout or '', '\n\n', { trimempty = true })):map(parse_worktree):totable()
+end
+
+---Get when the session of a worktree was last saved, or 0 when it has none
+---@param item Util.Worktree.Item
+---@return integer
+local function last_used(item)
+  local stat = vim.uv.fs_stat(require('util.persistence').get_directory_session(item.path))
+  return stat and stat.mtime.sec or 0
+end
+
+---Put the most recently used worktrees first
+---@param worktrees Util.Worktree.Item[]
+---@return Util.Worktree.Item[]
+local function sort_by_recency(worktrees)
+  vim.iter(ipairs(worktrees)):each(function(index, item)
+    item.last_used = last_used(item)
+    item.git_order = index
+  end)
+  -- Worktrees used at the same time, or never, keep git's order.
+  table.sort(worktrees, function(a, b)
+    if a.last_used ~= b.last_used then
+      return a.last_used > b.last_used
+    end
+    return a.git_order < b.git_order
+  end)
+  return worktrees
 end
 
 ---@param item Util.Worktree.Item
@@ -51,7 +79,7 @@ end
 ---@public
 ---@return nil
 function M.select_worktree()
-  local worktrees = list_worktrees()
+  local worktrees = sort_by_recency(list_worktrees())
   if #worktrees == 0 then
     vim.notify('No git worktrees found', vim.log.levels.WARN, { title = 'Worktree' })
     return
@@ -61,6 +89,8 @@ function M.select_worktree()
     title = 'Find Worktree',
     layout = { preset = 'telescope_no_preview' },
     items = worktrees,
+    -- Equal matches keep the recent first order instead of the shortest text first.
+    sort = { fields = { 'score:desc', 'idx' } },
     format = format_worktree,
     confirm = open_worktree,
   })

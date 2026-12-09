@@ -251,6 +251,8 @@ function M.select_session()
     title = 'Load Session',
     layout = { preset = 'telescope_no_preview' },
     items = items,
+    -- Equal matches keep the recent first order instead of the shortest text first.
+    sort = { fields = { 'score:desc', 'idx' } },
     format = 'text',
     ---@type snacks.picker.finder
     finder = function(opts, ctx)
