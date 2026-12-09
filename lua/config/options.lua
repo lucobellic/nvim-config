@@ -84,11 +84,15 @@ vim.opt.listchars = {
   precedes = '',
 }
 
-vim.opt.diffopt = {
-  'internal',
-  'filler',
-  'closeoff',
-}
+local diffopt = { 'internal', 'closeoff' }
+
+-- Diff ribbon hides the blank lines that stand for deleted text.
+-- Starting without them avoids a short blink when it hides them after the diff is drawn.
+if not vim.g.diff_ribbon then
+  table.insert(diffopt, 'filler')
+end
+
+vim.opt.diffopt = diffopt
 
 vim.opt.fillchars = {
   fold = ' ',
