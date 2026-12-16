@@ -33,8 +33,9 @@ vim.api.nvim_create_autocmd({ 'TermOpen' }, {
   desc = 'Set terminal buffer options',
 })
 
--- Redraw terminal apps once their window size settles
-require('util.terminal-refresh').setup()
+-- Redraw terminal apps once their window size settles.
+-- Turned off to check whether libghostty still needs it.
+-- require('util.terminal-refresh').setup()
 
 require('config.osc').setup({ selectors = { '9', '99', '777' } })
 
