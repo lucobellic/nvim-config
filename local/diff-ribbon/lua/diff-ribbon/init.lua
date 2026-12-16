@@ -255,6 +255,35 @@ end
 --- Schedule a redraw. Many events arrive together while scrolling, so they share one redraw.
 function M.refresh() timer:start(config.options.debounce, 0, vim.schedule_wrap(render)) end
 
+-- Last lines and screen rows seen in each diff window, to notice a fold that opens or closes.
+---@type table<integer, string>
+local fold_shapes = {}
+
+--- Neovim has no event for folds, so this runs on each redraw of a window. Opening or closing
+--- a fold changes the last line in view or the rows the text takes, so the ribbons follow it.
+---@param _ 'win'
+---@param window integer
+---@param buffer integer
+---@param top_row integer
+---@param bottom_row integer
+---@return false
+local function watch_folds(_, window, buffer, top_row, bottom_row)
+  if not (state.active and vim.wo[window].diff) then
+    return false
+  end
+
+  local last_row = math.min(bottom_row, vim.api.nvim_buf_line_count(buffer) - 1)
+  local rows = vim.api.nvim_win_text_height(window, { start_row = top_row, end_row = last_row }).all
+  local shape = table.concat({ top_row, last_row, rows }, ':')
+  if fold_shapes[window] ~= shape then
+    fold_shapes[window] = shape
+    M.refresh()
+  end
+
+  -- No marks to draw, so Neovim can skip the line callbacks.
+  return false
+end
+
 --- Make every connector draw a new image on the next redraw.
 local function invalidate_images()
   vim.iter(state.connectors):each(
@@ -332,6 +361,8 @@ function M.setup(options)
     'TextChangedI',
     'VimResized',
   }, { group = group, callback = M.refresh })
+
+  vim.api.nvim_set_decoration_provider(vim.api.nvim_create_namespace('diff-ribbon-folds'), { on_win = watch_folds })
 
   -- New colors need a new image and new gutter highlights.
   vim.api.nvim_create_autocmd('ColorScheme', {
