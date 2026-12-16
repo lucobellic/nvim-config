@@ -184,7 +184,7 @@ function M.refresh_buffer(bufnr)
   }
 
   ---@diagnostic disable-next-line: invisible
-  client.request('textDocument/semanticTokens/full', params, function(err, result)
+  client:request('textDocument/semanticTokens/full', params, function(err, result)
     if err or not result or not result.data then
       return
     end
