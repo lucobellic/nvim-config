@@ -66,6 +66,22 @@ local inline_prompt = {
 }
 
 ---@type User.Statusline.Component
+local cursor_cpp = {
+  ---@param _ User.Statusline.Context
+  ---@return boolean
+  condition = function(_) return vim.g.suggestions == 'cursor-cpp' end,
+  ---@param _ User.Statusline.Context
+  ---@return string
+  provider = function(_)
+    -- The plugin creates its commands only once setup has finished, so they show it is running.
+    local ready = vim.fn.exists(':CursorCppTrigger') == 2
+    -- nf-oct-check or nf-oct-x, then nf-oct-copilot
+    return (ready and '\u{f42e}' or '\u{f467}') .. ' \u{f4b8} '
+  end,
+  hl = shared.secondary,
+}
+
+---@type User.Statusline.Component
 local gitlab_review = {
   ---@param _ User.Statusline.Context
   ---@return boolean
@@ -116,6 +132,6 @@ local clock = {
 }
 
 ---@type User.Statusline.Component[]
-local right = { tasks, lsp_progress, inline_prompt, gitlab_review, search_count, separator, clock }
+local right = { tasks, lsp_progress, inline_prompt, cursor_cpp, gitlab_review, search_count, separator, clock }
 
 return right
