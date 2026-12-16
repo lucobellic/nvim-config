@@ -250,6 +250,8 @@ return {
               :map(function(buffer_info) return buffer_info.bufnr end)
               :filter(function(buffer) return buffer ~= current_buffer end)
               :each(function(buffer) require('util.buffer').scope_close_buffer(buffer) end)
+            -- The current buffer stays the same, so bufferline gets no event telling it to redraw.
+            require('bufferline.ui').refresh()
           end,
           desc = 'Buffer Line Close Others (Non Pinned)',
         },
@@ -267,6 +269,7 @@ return {
               :filter(function(bufnr) return bufnr ~= current_buffer end)
               :filter(function(bufnr) return vim.fn.bufwinid(bufnr) == -1 end)
               :each(function(buffer) require('util.buffer').scope_close_buffer(buffer) end)
+            require('bufferline.ui').refresh()
           end,
           desc = 'Buffer Line Close Non Visible',
         },
