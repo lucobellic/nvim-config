@@ -24,6 +24,7 @@ return {
       'DiffviewFocusFiles',
       'DiffviewFileHistory',
       'DiffviewRangeFileHistory',
+      'DiffviewToggleRibbons',
     },
     dependencies = {
       'nvim-lua/plenary.nvim',
@@ -124,6 +125,8 @@ return {
         view = {
           merge_tool = { layout = 'diff3_mixed' },
           inline = { style = 'unified', deletion_highlight = 'full_width' },
+          -- Ribbons between the two sides, drawn by Kitty when it can, else with text blocks.
+          connector_ribbons = { enabled = not vim.g.diff_ribbon, style = 'auto', width = 4 },
           cycle_layouts = {
             default = { 'diff1_inline', 'diff2_horizontal', 'diff2_vertical' },
             merge_tool = { 'diff1_plain', 'diff3_horizontal', 'diff3_mixed', 'diff3_vertical', 'diff4_mixed' },
