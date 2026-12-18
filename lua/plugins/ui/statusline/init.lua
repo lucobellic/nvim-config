@@ -60,7 +60,7 @@ return {
       highlight = 'UserStatuslineBase',
       highlights = highlights,
       highlight_update = { { event = 'User', pattern = { 'OverseerListUpdate', 'LazyLoad' } } },
-      update = { { event = 'User', pattern = 'DapProgressUpdate' } },
+      update = { { event = 'User', pattern = { 'DapProgressUpdate', 'CursorCppStatus' } } },
       left = require('plugins.ui.statusline.components.left'),
       center = require('plugins.ui.statusline.components.center'),
       right = require('plugins.ui.statusline.components.right'),

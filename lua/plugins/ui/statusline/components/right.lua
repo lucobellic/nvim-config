@@ -74,7 +74,9 @@ local cursor_cpp = {
   ---@return string
   provider = function(_)
     -- The plugin creates its commands only once setup has finished, so they show it is running.
-    local ready = vim.fn.exists(':CursorCppTrigger') == 2
+    -- A server error, such as an expired login, also shows the cross.
+    local plugin = package.loaded['cursor-cpp']
+    local ready = vim.fn.exists(':CursorCppTrigger') == 2 and not (plugin and plugin.status())
     -- nf-oct-check or nf-oct-x, then nf-oct-copilot
     return (ready and '\u{f42e}' or '\u{f467}') .. ' \u{f4b8} '
   end,
