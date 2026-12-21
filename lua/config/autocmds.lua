@@ -56,6 +56,14 @@ vim.api.nvim_create_user_command('TransparencyToggle', toggle_transparency, {})
 
 vim.api.nvim_set_hl(0, 'DapStoppedLine', { default = true, link = 'Visual' })
 
+---Keep Tree-sitter colors when ty labels Python members as variables.
+local function clear_python_variable_highlight()
+  vim.api.nvim_set_hl(0, '@lsp.type.variable.python', {})
+end
+
+clear_python_variable_highlight()
+vim.api.nvim_create_autocmd('ColorScheme', { callback = clear_python_variable_highlight })
+
 -- Neovim draws the 'showbreak' marker without the diff background, which leaves a hole in colored lines.
 -- Diff windows indent wrapped rows instead, because the indent keeps the diff background.
 local function update_diff_wrap_marker()
