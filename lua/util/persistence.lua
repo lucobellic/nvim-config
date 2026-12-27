@@ -182,6 +182,8 @@ function M.load_session(session_file)
     save_current_session()
 
     persistence.fire('LoadPre')
+    -- Session files do not close buffers, so files from the previous session would stay open.
+    clear_editor()
     vim.cmd('silent! source ' .. vim.fn.fnameescape(session_file))
     persistence.fire('LoadPost')
   end
