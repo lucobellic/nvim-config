@@ -1,6 +1,24 @@
 --- Neovide settings, keymaps and colors.
+
+---@param line string
+---@return boolean
+local function is_dm_mono_line(line) return line:match('^%s*normal%s*=.*DM ?Mono') ~= nil end
+
+--- Neovide picks its font from its own config file, so look there for DM Mono.
+---@return boolean
+local function uses_dm_mono()
+  local config_home = vim.env.XDG_CONFIG_HOME or vim.fs.joinpath(vim.env.HOME, '.config')
+  local path = vim.env.NEOVIDE_CONFIG or vim.fs.joinpath(config_home, 'neovide', 'config.toml')
+  if vim.fn.filereadable(path) == 0 then
+    return false
+  end
+
+  return vim.iter(vim.fn.readfile(path)):any(is_dm_mono_line)
+end
+
 local function setup()
-  vim.opt.linespace = 2
+  -- DM Mono lines sit too close together, so add some space between them.
+  vim.opt.linespace = uses_dm_mono() and 3 or 0
   vim.opt.columns = 1024
 
   vim.g.neovide_cursor_animation_length = 0.1
